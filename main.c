@@ -5,8 +5,27 @@
 #include <libpad.h>
 #include <gsKit.h>
 #include <dmaKit.h>
+#include "gm_form.h"
+#include <string.h>
+static int report_chunk(const char tag[5], uint32_t offset, uint32_t size, void *ctx) {
+ unsigned int *flags=ctx;
+ printf("GM %.4s offset=%lu size=%lu\n",tag,(unsigned long)offset,(unsigned long)size);
+ if(!strcmp(tag,"TXTR")) *flags|=1;
+ if(!strcmp(tag,"SPRT")) *flags|=2;
+ if(!strcmp(tag,"CODE")) *flags|=4;
+ return 0;
+}
+static int probe_data(int argc,char **argv,unsigned int *flags) {
+ const char *path=(argc>1 && argv[1])?argv[1]:"host:data.win";
+ FILE *f=fopen(path,"rb");
+ if(!f) { printf("GameMaker data not found: %s\n",path); return 0; }
+ int result=gm_form_scan(f,report_chunk,flags);
+ fclose(f);
+ printf("GameMaker scan: %s\n",result?"invalid":"OK");
+ return result?-1:1;
+}
 static unsigned char padbuf[256] __attribute__((aligned(64)));
-int main(void) {
+int main(int argc,char **argv) {
  SifInitRpc(0);
  SifLoadModule("rom0:SIO2MAN",0,0);
  SifLoadModule("rom0:PADMAN",0,0);
@@ -19,6 +38,8 @@ int main(void) {
  dmaKit_chan_init(DMA_CHANNEL_GIF);
  gsKit_init_screen(gs);
  gsKit_mode_switch(gs,GS_ONESHOT);
+ unsigned int flags=0;
+ int scan=probe_data(argc,argv,&flags);
  float x=80,y=100,vy=0;
  float floor=(float)gs->Height-40;
  for (;;) {
@@ -39,6 +60,12 @@ int main(void) {
   gsKit_clear(gs,GS_SETREG_RGBAQ(20,30,50,0x80,0));
   gsKit_prim_sprite(gs,0,floor,gs->Width,gs->Height,1,GS_SETREG_RGBAQ(70,100,70,0x80,0));
   gsKit_prim_sprite(gs,x,y,x+24,y+32,2,GS_SETREG_RGBAQ(230,180,50,0x80,0));
+  u64 status=scan>0?GS_SETREG_RGBAQ(40,220,80,0x80,0):scan<0?GS_SETREG_RGBAQ(220,40,40,0x80,0):GS_SETREG_RGBAQ(180,180,180,0x80,0);
+  gsKit_prim_sprite(gs,8,8,28,28,3,status);
+  if(scan>0) for(int i=0;i<3;i++) {
+   u64 color=(flags&(1u<<i))?GS_SETREG_RGBAQ(40,220,80,0x80,0):GS_SETREG_RGBAQ(90,90,90,0x80,0);
+   gsKit_prim_sprite(gs,36+i*24,8,56+i*24,28,3,color);
+  }
   gsKit_queue_exec(gs);
   gsKit_sync_flip(gs);
  }
