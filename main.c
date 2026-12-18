@@ -8,6 +8,23 @@
 #include "gm_form.h"
 #include "ogt_texture.h"
 #include <string.h>
+#include <malloc.h>
+#include <stdlib.h>
+static int demo_texture(GSGLOBAL *gs,GSTEXTURE *t) {
+ memset(t,0,sizeof(*t));
+ t->Width=64; t->Height=32; t->PSM=GS_PSM_CT32; t->Filter=GS_FILTER_NEAREST;
+ t->Mem=memalign(128,64*32*4);
+ if(!t->Mem) return -1;
+ unsigned char *p=(unsigned char *)t->Mem;
+ for(int y=0;y<32;y++) for(int x=0;x<64;x++) {
+  int i=(y*64+x)*4; int tile=((x/8+y/8)&1);
+  p[i]=x<32?(tile?240:40):(tile?40:240);
+  p[i+1]=tile?200:100; p[i+2]=tile?40:220; p[i+3]=128;
+ }
+ t->Vram=gsKit_vram_alloc(gs,gsKit_texture_size(64,32,t->PSM),GSKIT_ALLOC_USERBUFFER);
+ if(t->Vram==GSKIT_ALLOC_ERROR){free(t->Mem);t->Mem=NULL;return -1;}
+ gsKit_texture_upload(gs,t);return 0;
+}
 static int report_chunk(const char tag[5], uint32_t offset, uint32_t size, void *ctx) {
  unsigned int *flags=ctx;
  printf("GM %.4s offset=%lu size=%lu\n",tag,(unsigned long)offset,(unsigned long)size);
@@ -44,6 +61,9 @@ int main(int argc,char **argv) {
  GSTEXTURE texture;
  const char *texture_path=(argc>2 && argv[2])?argv[2]:"host:test.ogt";
  int textured=ogt_load(gs,&texture,texture_path)==0;
+ int atlas=0;
+ if(!textured){textured=demo_texture(gs,&texture)==0;atlas=textured;}
+ unsigned frame=0;
  printf("Texture: %s\n",textured?"loaded":"not loaded");
  float x=80,y=100,vy=0;
  float floor=(float)gs->Height-40;
@@ -65,7 +85,10 @@ int main(int argc,char **argv) {
   gsKit_clear(gs,GS_SETREG_RGBAQ(20,30,50,0x80,0));
   gsKit_prim_sprite(gs,0,floor,gs->Width,gs->Height,1,GS_SETREG_RGBAQ(70,100,70,0x80,0));
   if(textured) {
-   gsKit_prim_sprite_texture(gs,&texture,x,y,0,0,x+24,y+32,texture.Width,texture.Height,2,GS_SETREG_RGBAQ(128,128,128,128,0));
+   if(keys&(PAD_LEFT|PAD_RIGHT)) frame++; else frame=0;
+   float u=atlas?((frame/8)%2)*32:0;
+   float right=atlas?u+32:texture.Width;
+   gsKit_prim_sprite_texture(gs,&texture,x,y,u,0,x+24,y+32,right,texture.Height,2,GS_SETREG_RGBAQ(128,128,128,128,0));
   } else {
    gsKit_prim_sprite(gs,x,y,x+24,y+32,2,GS_SETREG_RGBAQ(230,180,50,0x80,0));
   }
