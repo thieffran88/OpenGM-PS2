@@ -7,8 +7,8 @@ from PIL import Image
 def convert(source, target):
     with Image.open(source) as image:
         w, h = image.size
-        if not (1 <= w <= 1024 and 1 <= h <= 1024):
-            raise ValueError("Texture dimensions must be 1..1024")
+        if not (1 <= w <= 512 and 1 <= h <= 512):
+            raise ValueError("Texture dimensions must be 1..512")
         rgba = bytearray(image.convert("RGBA").tobytes())
         for i in range(3, len(rgba), 4):
             rgba[i] = (rgba[i] * 128 + 127) // 255
