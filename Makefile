@@ -1,6 +1,8 @@
 EE_BIN = OpenGM-PS2.elf
 EE_OBJS = main.o
-EE_LIBS = -lpad -ldebug
+EE_INCS = -I$(GSKIT)/include
+EE_LDFLAGS = -L$(GSKIT)/lib
+EE_LIBS = -lgskit -ldmakit -lpad -ldebug
 
 all: $(EE_BIN)
 
