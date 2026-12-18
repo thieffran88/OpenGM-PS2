@@ -6,6 +6,7 @@
 #include <gsKit.h>
 #include <dmaKit.h>
 #include "gm_form.h"
+#include "ogt_texture.h"
 #include <string.h>
 static int report_chunk(const char tag[5], uint32_t offset, uint32_t size, void *ctx) {
  unsigned int *flags=ctx;
@@ -40,6 +41,10 @@ int main(int argc,char **argv) {
  gsKit_mode_switch(gs,GS_ONESHOT);
  unsigned int flags=0;
  int scan=probe_data(argc,argv,&flags);
+ GSTEXTURE texture;
+ const char *texture_path=(argc>2 && argv[2])?argv[2]:"host:test.ogt";
+ int textured=ogt_load(gs,&texture,texture_path)==0;
+ printf("Texture: %s\n",textured?"loaded":"not loaded");
  float x=80,y=100,vy=0;
  float floor=(float)gs->Height-40;
  for (;;) {
@@ -59,7 +64,11 @@ int main(int argc,char **argv) {
   if(y>floor-32){y=floor-32;vy=0;}
   gsKit_clear(gs,GS_SETREG_RGBAQ(20,30,50,0x80,0));
   gsKit_prim_sprite(gs,0,floor,gs->Width,gs->Height,1,GS_SETREG_RGBAQ(70,100,70,0x80,0));
-  gsKit_prim_sprite(gs,x,y,x+24,y+32,2,GS_SETREG_RGBAQ(230,180,50,0x80,0));
+  if(textured) {
+   gsKit_prim_sprite_texture(gs,&texture,x,y,0,0,x+24,y+32,texture.Width,texture.Height,2,GS_SETREG_RGBAQ(128,128,128,128,0));
+  } else {
+   gsKit_prim_sprite(gs,x,y,x+24,y+32,2,GS_SETREG_RGBAQ(230,180,50,0x80,0));
+  }
   u64 status=scan>0?GS_SETREG_RGBAQ(40,220,80,0x80,0):scan<0?GS_SETREG_RGBAQ(220,40,40,0x80,0):GS_SETREG_RGBAQ(180,180,180,0x80,0);
   gsKit_prim_sprite(gs,8,8,28,28,3,status);
   if(scan>0) for(int i=0;i<3;i++) {
