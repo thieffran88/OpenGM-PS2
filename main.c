@@ -4,6 +4,7 @@
 #include <loadfile.h>
 #include <libpad.h>
 #include <debug.h>
+#include <unistd.h>
 static unsigned char padbuf[256] __attribute__((aligned(64)));
 int main(void) {
  SifInitRpc(0);
@@ -21,6 +22,6 @@ int main(void) {
   if ((state==PAD_STATE_STABLE || state==PAD_STATE_FINDCTP1) && padRead(0,0,&buttons)) {
    if (!(buttons.btns & PAD_CROSS) && !shown) { scr_printf("Controller OK!\n"); shown=1; }
   }
-  DelayThread(16000);
+  usleep(16000);
  }
 }
